@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ml-labs-mininn"
+version = "0.1.0"
+description = "Многослойный перцептрон для регрессии на NumPy"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+demo = ["matplotlib>=3.7"]
+
+[tool.setuptools]
+packages = ["mininn"]
