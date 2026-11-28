@@ -64,34 +64,50 @@ class Linear(Layer):
         return self.weight, self.bias
 
 
-class Tanh(Layer):
-    def __init__(self):
-        self._output = None
+class Activation(Layer):
+    """Поэлементная функция f(x) и её производная f'(x) по входу слоя."""
 
-    def forward(self, x):
-        self._output = np.tanh(x)
-        return self._output
-
-    def backward(self, grad_output):
-        if self._output is None:
-            raise RuntimeError("Перед backward вызовите forward")
-        grad_output = _check_gradient(grad_output, self._output.shape)
-        return grad_output * (1 - self._output**2)
-
-
-class Sigmoid(Layer):
-    def __init__(self):
-        self._output = None
+    def __init__(self, function, derivative):
+        if not callable(function) or not callable(derivative):
+            raise TypeError("Для активации нужны функция и её производная")
+        self.function = function
+        self.derivative = derivative
+        self._input = None
 
     def forward(self, x):
         x = np.asarray(x, dtype=float)
-        # В обеих ветвях показатель экспоненты неположительный.
-        exp_term = np.exp(-np.abs(x))
-        self._output = np.where(x >= 0, 1 / (1 + exp_term), exp_term / (1 + exp_term))
-        return self._output
+        output = np.asarray(self.function(x), dtype=float)
+        if output.shape != x.shape:
+            raise ValueError("Поэлементная активация должна сохранять форму входа")
+        self._input = x.copy()
+        return output
 
     def backward(self, grad_output):
-        if self._output is None:
+        if self._input is None:
             raise RuntimeError("Перед backward вызовите forward")
-        grad_output = _check_gradient(grad_output, self._output.shape)
-        return grad_output * self._output * (1 - self._output)
+        grad_output = _check_gradient(grad_output, self._input.shape)
+        slope = np.asarray(self.derivative(self._input), dtype=float)
+        if slope.ndim != 0 and slope.shape != self._input.shape:
+            raise ValueError("Производная должна вернуть число или массив формы входа")
+        return grad_output * slope
+
+
+class Tanh(Activation):
+    def __init__(self):
+        super().__init__(np.tanh, lambda x: 1 - np.tanh(x)**2)
+
+
+def _sigmoid(x):
+    # В обеих ветвях показатель экспоненты неположительный.
+    exp_term = np.exp(-np.abs(x))
+    return np.where(x >= 0, 1 / (1 + exp_term), exp_term / (1 + exp_term))
+
+
+def _sigmoid_derivative(x):
+    value = _sigmoid(x)
+    return value * (1 - value)
+
+
+class Sigmoid(Activation):
+    def __init__(self):
+        super().__init__(_sigmoid, _sigmoid_derivative)

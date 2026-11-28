@@ -1,10 +1,10 @@
-"""Сравнение Tanh и Sigmoid на задаче регрессии y = cos(2πx)."""
+"""Регрессия y = cos(2πx) с готовой или пользовательской активацией."""
 
 import argparse
 
 import numpy as np
 
-from mininn import Linear, MSELoss, SGD, Sequential, Sigmoid, Tanh
+from mininn import Activation, Linear, MSELoss, SGD, Sequential, Sigmoid, Tanh
 
 
 def cosine(x):
@@ -55,7 +55,7 @@ def plot_results(x_train, y_train, grid, results, save_path=None):
     fig, (curve, error) = plt.subplots(1, 2, figsize=(11, 4), layout="constrained")
     curve.scatter(x_train, y_train, color="0.60", s=20, label="Обучающие точки")
     curve.plot(grid, cosine(grid), color="0.2", linestyle=":", linewidth=2, label="Точный косинус")
-    styles = {"tanh": ("#0072B2", "-"), "sigmoid": ("#C45100", "--")}
+    styles = {"tanh": ("#0072B2", "-"), "sigmoid": ("#C45100", "--"), "relu": ("#00866A", "-.")}
     for name, (prediction, history) in results.items():
         color, linestyle = styles[name]
         curve.plot(grid, prediction, color=color, linestyle=linestyle, label=name)
@@ -73,8 +73,8 @@ def plot_results(x_train, y_train, grid, results, save_path=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--activation", choices=("both", "tanh", "sigmoid"), default="both",
-                        help="какие активации показать (по умолчанию обе)")
+    parser.add_argument("--activation", choices=("both", "tanh", "sigmoid", "relu"), default="both",
+                        help="выбор активации (both сравнивает tanh и sigmoid)")
     plot_options = parser.add_mutually_exclusive_group()
     plot_options.add_argument("--no-plot", action="store_true", help="вывести только численные результаты")
     plot_options.add_argument("--save-plot", metavar="FILE", help="сохранить график в файл")
@@ -85,8 +85,12 @@ def main():
     x_test, y_test = make_sample(500, data_rng)
     grid = np.linspace(0, 1, 400).reshape(-1, 1)
 
-    activations = {"tanh": Tanh(), "sigmoid": Sigmoid()}
-    names = activations if args.activation == "both" else [args.activation]
+    activations = {
+        "tanh": Tanh(),
+        "sigmoid": Sigmoid(),
+        "relu": Activation(lambda x: np.maximum(x, 0), lambda x: x > 0),
+    }
+    names = ("tanh", "sigmoid") if args.activation == "both" else [args.activation]
     results = {}
     print(f"{'Активация':<12} {'MSE до обучения':>17} {'MSE после обучения':>20} {'MSE на тесте':>16}")
     for name in names:

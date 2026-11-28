@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from mininn import Linear, MSELoss, SGD, Sequential, Sigmoid, Tanh
+from mininn import Activation, Linear, MSELoss, SGD, Sequential, Sigmoid, Tanh
 
 
 def central_difference(values, evaluate, h=1e-6):
@@ -20,7 +20,10 @@ def central_difference(values, evaluate, h=1e-6):
 
 class TestMiniNN(unittest.TestCase):
     def test_gradients(self):
-        for activation in (Tanh, Sigmoid):
+        def relu():
+            return Activation(lambda x: np.maximum(x, 0), lambda x: x > 0)
+
+        for activation in (Tanh, Sigmoid, relu):
             with self.subTest(activation=activation.__name__):
                 rng = np.random.default_rng(11)
                 model = Sequential(
@@ -40,6 +43,11 @@ class TestMiniNN(unittest.TestCase):
                 for parameter in model.parameters():
                     numeric = central_difference(parameter.value, evaluate)
                     np.testing.assert_allclose(parameter.grad, numeric, atol=1e-6, rtol=0)
+
+    def test_custom_derivative_uses_input_and_incoming_gradient(self):
+        square = Activation(np.square, lambda x: 2 * x)
+        np.testing.assert_array_equal(square.forward([[-2., 3.]]), [[4., 9.]])
+        np.testing.assert_array_equal(square.backward([[3., -1.]]), [[-12., -6.]])
 
     def test_mse(self):
         loss = MSELoss()
